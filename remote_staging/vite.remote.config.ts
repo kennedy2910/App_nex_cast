@@ -1,0 +1,58 @@
+import path from 'path';
+import { defineConfig, loadEnv } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, '.', '');
+  const edgeTarget = env.EDGE_PROXY_TARGET || env.VITE_EDGE_FALLBACK_BASE_URL || 'http://103.45.245.32:8080';
+
+  const proxy: Record<string, any> = {
+    '/resolve': {
+      target: env.RESOLVE_PROXY_TARGET || 'http://103.45.245.58:9300',
+      changeOrigin: true,
+      rewrite: (p) => p.replace(/^\/resolve/, ''),
+    },
+    '/playlist': {
+      target: 'http://103.45.245.32:8080',
+      changeOrigin: true,
+      rewrite: (p) => p.replace(/^\/playlist$/, '/playlist.m3u'),
+    },
+    '/playlist.json': {
+      target: edgeTarget,
+      changeOrigin: true,
+    },
+    '/edge': {
+      target: edgeTarget,
+      changeOrigin: true,
+      rewrite: (p) => p.replace(/^\/edge/, ''),
+    },
+    '/central-media': {
+      target: 'http://207.126.162.189:9000',
+      changeOrigin: true,
+      rewrite: (p) => p.replace(/^\/central-media/, ''),
+    },
+  };
+
+  return {
+    server: {
+      port: 3000,
+      host: true,
+      allowedHosts: [
+        'wiipyn.com',
+        'www.wiipyn.com',
+        '103.45.245.116',
+      ],
+      proxy,
+    },
+    plugins: [react()],
+    define: {
+      'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
+      'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
+    },
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, '.'),
+      },
+    },
+  };
+});
